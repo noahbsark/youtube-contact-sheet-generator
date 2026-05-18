@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YouTube Contact Sheet Generator</title>
+  <meta name="description" content="Create a high-resolution contact sheet from a local video file, using a YouTube URL as reference only.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <div class="hero__content">
+      <p class="eyebrow">Static • Private • GitHub Pages-ready</p>
+      <h1>YouTube Contact Sheet Generator</h1>
+      <p class="hero__lede">
+        Paste a YouTube URL for reference, upload your local video file, and generate a timestamped contact sheet sampled across the video.
+      </p>
+      <div class="notice">
+        Because this app runs on GitHub Pages, it cannot reliably capture frames directly from YouTube URLs. Paste the YouTube URL for reference, then upload the local video file. All frame extraction happens privately in your browser.
+      </div>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <section class="card" aria-labelledby="youtube-heading">
+      <div class="card__header">
+        <span class="step">1</span>
+        <div>
+          <h2 id="youtube-heading">YouTube link</h2>
+          <p>Used only for reference, video ID extraction, filename hints, thumbnail preview, and the AI prompt.</p>
+        </div>
+      </div>
+
+      <label for="youtubeUrl">YouTube URL</label>
+      <div class="input-row">
+        <input id="youtubeUrl" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=VIDEO_ID" autocomplete="off">
+        <button id="clearUrlButton" class="button button--ghost" type="button">Clear</button>
+      </div>
+      <p id="youtubeStatus" class="status-text">Paste a YouTube watch, youtu.be, Shorts, or embed URL.</p>
+
+      <div id="youtubeMeta" class="youtube-meta is-hidden">
+        <div>
+          <p class="mini-label">Detected video ID</p>
+          <code id="videoIdOutput">—</code>
+        </div>
+        <img id="thumbnailPreview" alt="YouTube thumbnail preview" loading="lazy">
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="upload-heading">
+      <div class="card__header">
+        <span class="step">2</span>
+        <div>
+          <h2 id="upload-heading">Upload video</h2>
+          <p>Select the local video file that matches your YouTube URL. Nothing is uploaded anywhere.</p>
+        </div>
+      </div>
+
+      <label class="file-drop" for="videoFile">
+        <input id="videoFile" type="file" accept="video/*">
+        <span class="file-drop__title">Choose a local video file</span>
+        <span class="file-drop__hint">MP4, MOV, WebM, or another browser-supported format</span>
+      </label>
+      <p id="videoStatus" class="status-text">No video loaded yet.</p>
+
+      <video id="video" class="video-preview" controls muted playsinline preload="metadata"></video>
+    </section>
+
+    <section class="card" aria-labelledby="settings-heading">
+      <div class="card__header">
+        <span class="step">3</span>
+        <div>
+          <h2 id="settings-heading">Settings</h2>
+          <p>Balance quality and memory usage. Large frame widths, many frames, or many columns can create very large images.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="field">
+          <label for="frameWidth">Frame width</label>
+          <input id="frameWidth" type="number" min="160" max="1920" step="20" value="640">
+          <span class="helper">Default 640 px</span>
+        </div>
+
+        <div class="field">
+          <label for="columns">Columns</label>
+          <input id="columns" type="number" min="1" max="10" step="1" value="4">
+          <span class="helper">Default 4</span>
+        </div>
+
+        <div class="field">
+          <label for="intervalPercent">Interval percentage</label>
+          <input id="intervalPercent" type="number" min="1" max="50" step="1" value="5">
+          <span class="helper">Default 5%, captures 0–100%</span>
+        </div>
+
+        <div class="field">
+          <label for="outputFormat">Output format</label>
+          <select id="outputFormat">
+            <option value="image/png">PNG</option>
+            <option value="image/jpeg">JPEG</option>
+          </select>
+          <span class="helper">PNG is lossless; JPEG is smaller</span>
+        </div>
+
+        <div class="field field--wide" id="jpegQualityField">
+          <label for="jpegQuality">JPEG quality: <span id="jpegQualityValue">0.92</span></label>
+          <input id="jpegQuality" type="range" min="0.5" max="1" step="0.01" value="0.92">
+          <span class="helper">Only applies to JPEG output</span>
+        </div>
+      </div>
+
+      <div id="memoryWarning" class="warning is-hidden" role="status"></div>
+    </section>
+
+    <section class="card" aria-labelledby="generate-heading">
+      <div class="card__header">
+        <span class="step">4</span>
+        <div>
+          <h2 id="generate-heading">Generate contact sheet</h2>
+          <p>Frames are captured at evenly spaced percentages and labeled with percentage, timestamp, and frame number.</p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="generateButton" class="button button--primary" type="button">Generate contact sheet</button>
+        <button id="resetButton" class="button button--ghost" type="button">Reset output</button>
+      </div>
+
+      <div class="progress-wrap" aria-live="polite">
+        <progress id="progressBar" value="0" max="100"></progress>
+        <p id="progressText" class="status-text">Ready.</p>
+      </div>
+      <div id="errorBox" class="error-box is-hidden" role="alert"></div>
+    </section>
+
+    <section class="card" aria-labelledby="preview-heading">
+      <div class="card__header">
+        <span class="step">5</span>
+        <div>
+          <h2 id="preview-heading">Preview and download</h2>
+          <p>Preview the generated sheet, then download it for use with an AI model.</p>
+        </div>
+      </div>
+
+      <div class="download-row">
+        <a id="downloadButton" class="button button--primary button--disabled" href="#" download aria-disabled="true">Download contact sheet</a>
+        <span id="outputDetails" class="status-text">No contact sheet generated yet.</span>
+      </div>
+
+      <div class="preview-frame">
+        <img id="contactSheetPreview" alt="Generated contact sheet preview">
+        <p id="emptyPreview" class="empty-state">Your contact sheet preview will appear here.</p>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="prompt-heading">
+      <div class="card__header">
+        <span class="step">6</span>
+        <div>
+          <h2 id="prompt-heading">Copy AI prompt</h2>
+          <p>Use this with your downloaded contact sheet image.</p>
+        </div>
+      </div>
+
+      <textarea id="aiPrompt" rows="12" spellcheck="true"></textarea>
+      <div class="actions">
+        <button id="copyPromptButton" class="button button--secondary" type="button">Copy AI prompt</button>
+        <span id="copyStatus" class="status-text"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Runs entirely in your browser. No backend, no API keys, no build step.</p>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
